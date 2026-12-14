@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kastje Heiderust</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16081f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kastje">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;padding:24px;color:#f5ead6;font-family:Lato,"Helvetica Neue",Arial,sans-serif;background:radial-gradient(900px 600px at 50% -10%,#5a1d66,rgba(90,29,102,0) 62%),linear-gradient(180deg,#2c0f38,#16081f)}
+.box{width:100%;max-width:340px;text-align:center}
+.star{color:#d9b36c;letter-spacing:.5em;font-size:.9rem}
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:400;font-size:2.4rem;margin:.2em 0 .1em}
+p{margin:.2em 0 1.2em;color:rgba(245,234,214,.8);font-size:.95rem}
+input[type=password]{width:100%;font-size:16px;padding:13px 14px;border-radius:14px;border:1px solid rgba(217,179,108,.5);background:rgba(255,255,255,.08);color:#f5ead6}
+button{margin-top:12px;width:100%;font-size:1rem;padding:13px;border-radius:999px;border:1px solid #d9b36c;background:rgba(201,75,216,.3);color:#f5ead6;cursor:pointer}
+label{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:14px;font-size:.85rem;color:rgba(245,234,214,.85)}
+label input{width:20px;height:20px;accent-color:#c94bd8}
+#msg{min-height:1.4em;margin-top:12px;color:#bfe6f7;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="star">✦ ✦ ✦</div>
+  <h1>Kastje Heiderust</h1>
+  <p>Vul je wachtwoord in om je dashboard te openen.</p>
+  <form id="f" autocomplete="off">
+    <input type="password" id="pw" placeholder="Wachtwoord" aria-label="Wachtwoord" autocomplete="current-password">
+    <label><input type="checkbox" id="rem" checked> Onthoud mij op dit apparaat</label>
+    <button type="submit" id="go">Openen</button>
+  </form>
+  <div id="msg" role="status"></div>
+</div>
+<script>
+(function(){
+var DEFAULT='kh-20261214-01.json';
+var REPO='https://api.github.com/repos/kastjeheiderust/dashboard/contents/';
+var msg=document.getElementById('msg');
+function b2u(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function u2b(u){var s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
+function imp(raw){return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])}
+function dec(P,key){return crypto.subtle.decrypt({name:'AES-GCM',iv:b2u(P.iv)},key,b2u(P.ct)).then(function(buf){return new TextDecoder().decode(buf)})}
+function derive(pw,P){return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']).then(function(km){return crypto.subtle.deriveBits({name:'PBKDF2',salt:b2u(P.salt),iterations:P.it,hash:'SHA-256'},km,256)}).then(function(bits){return new Uint8Array(bits)})}
+function latest(){
+  return fetch(REPO).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(list){
+    var names=list.map(function(x){return x.name}).filter(function(n){return /^kh-\d{8}-\d{2}\.json$/.test(n)}).sort();
+    if(!names.length)throw 0;var n=names[names.length-1];try{localStorage.setItem('kh-bestand',n)}catch(e){}return n;
+  }).catch(function(){var n=null;try{n=localStorage.getItem('kh-bestand')}catch(e){}return n||DEFAULT});
+}
+function getBundle(){return latest().then(function(n){return fetch(n+'?v='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()})}).catch(function(){var e=new Error('net');e.net=1;throw e})}
+function show(html){
+  var d=new DOMParser().parseFromString(html,'text/html');
+  var scripts=Array.prototype.slice.call(d.body.querySelectorAll('script'));
+  scripts.forEach(function(x){x.parentNode.removeChild(x)});
+  while(document.head.firstChild)document.head.removeChild(document.head.firstChild);
+  Array.prototype.slice.call(d.head.children).forEach(function(n){if(n.tagName!=='SCRIPT')document.head.appendChild(document.importNode(n,true))});
+  document.title=d.title||'Kastje Heiderust';
+  document.body.removeAttribute('style');document.body.removeAttribute('class');
+  document.body.innerHTML=d.body.innerHTML;
+  scripts.forEach(function(o){var n=document.createElement('script');n.textContent=o.textContent;document.body.appendChild(n)});
+  window.scrollTo(0,0);
+}
+if(!window.crypto||!crypto.subtle){msg.textContent='Deze pagina heeft een beveiligde verbinding nodig. Open hem via de https-link.';}
+var saved=null;try{saved=localStorage.getItem('kh-sleutel')}catch(e){}
+if(saved&&window.crypto&&crypto.subtle){getBundle().then(function(P){return imp(b2u(saved)).then(function(k){return dec(P,k)})}).then(show).catch(function(e){if(!e||!e.net){try{localStorage.removeItem('kh-sleutel')}catch(x){}}})}
+document.getElementById('f').addEventListener('submit',function(e){
+  e.preventDefault();var pw=document.getElementById('pw').value;
+  if(!pw){msg.textContent='Vul eerst je wachtwoord in.';return}
+  if(!window.crypto||!crypto.subtle)return;
+  msg.textContent='Even kijken...';
+  getBundle().then(function(P){return derive(pw,P).then(function(raw){return imp(raw).then(function(k){return dec(P,k)}).then(function(html){
+    if(document.getElementById('rem').checked){try{localStorage.setItem('kh-sleutel',u2b(raw))}catch(x){}}
+    show(html)})})}).catch(function(err){msg.textContent=(err&&err.net)?'Ik kan je dashboard nu niet ophalen. Controleer je internet en probeer het opnieuw.':'Dat wachtwoord klopt niet. Probeer het nog eens.'});
+});
+})();
+</script>
+</body>
+</html>
